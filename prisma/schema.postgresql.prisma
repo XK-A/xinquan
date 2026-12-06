@@ -1,0 +1,367 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 生产环境 PostgreSQL Schema（供 Docker Compose 自托管使用）
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model SiteConfig {
+  id                  String   @id @default("default")
+  siteName            String   @default("信权")
+  campusName          String   @default("青梧大学")
+  allowedEmailDomains String   @default("[\"edu.cn\",\"qingwu.edu.cn\",\"stu.qingwu.edu.cn\"]")
+  enableEmailVerify   Boolean  @default(true)
+  enableCardVerify    Boolean  @default(true)
+  enableInviteVerify  Boolean  @default(true)
+  likeWeight          Float    @default(10)
+  viewWeight          Float    @default(1)
+  gravity             Float    @default(1.5)
+  feedbackTopN        Int      @default(10)
+  responseSlaDays     Int      @default(7)
+  initialized         Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  handle              String    @unique
+  displayName         String
+  bio                 String    @default("")
+  avatarColor         String    @default("#1d4ed8")
+  role                String    @default("STUDENT")
+  status              String    @default("ACTIVE")
+  passwordHash        String
+  wechatEncrypted     String?
+  allowWechatExchange Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  identityVault       IdentityVault?
+  posts               Post[]
+  comments            Comment[]
+  likes               PostLike[]
+  officialResponses   OfficialResponse[]
+  satisfactionVotes   SatisfactionVote[]
+  createdPolls        Poll[]
+  pollVotes           PollVote[]
+  campusEvents        CampusEvent[]
+  transparencyLogs    TransparencyLog[]
+  sentWechatReqs      WechatExchangeRequest[] @relation("WechatRequester")
+  receivedWechatReqs  WechatExchangeRequest[] @relation("WechatTarget")
+  notifications       Notification[]
+}
+
+model IdentityVault {
+  userId                String   @id
+  verifyMethod          String
+  identityHash          String   @unique
+  encryptedRealIdentity String
+  verifiedAt            DateTime @default(now())
+
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailVerificationCode {
+  id        String   @id @default(cuid())
+  emailHash String
+  code      String
+  expiresAt DateTime
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([emailHash])
+}
+
+model InviteCode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  batchNote   String    @default("")
+  createdById String
+  usedById    String?
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model StudentCardApplication {
+  id              String    @id @default(cuid())
+  handle          String
+  displayName     String
+  passwordHash    String
+  studentIdCipher String
+  identityHash    String
+  note            String    @default("")
+  cardImageData   String?
+  status          String    @default("PENDING")
+  reviewedById    String?
+  reviewNote      String?
+  createdAt       DateTime  @default(now())
+  reviewedAt      DateTime?
+}
+
+model Post {
+  id              String    @id @default(cuid())
+  authorId        String
+  content         String
+  imagesJson      String    @default("[]")
+  quotePostId     String?
+  isFeedback      Boolean   @default(false)
+  cycleId         String?
+  effectiveViews  Int       @default(0)
+  verifiedViews   Int       @default(0)
+  likesCount      Int       @default(0)
+  commentsCount   Int       @default(0)
+  status          String    @default("PUBLISHED")
+  deletedReason   String?
+  deletedLogId    Int?
+  deletedByHandle String?
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  author          User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  quotePost       Post?           @relation("PostQuotes", fields: [quotePostId], references: [id], onDelete: SetNull)
+  quotedBy        Post[]          @relation("PostQuotes")
+  cycle           FeedbackCycle?  @relation(fields: [cycleId], references: [id], onDelete: SetNull)
+  tags            PostTag[]
+  likes           PostLike[]
+  views           PostView[]
+  comments        Comment[]
+  feedbackTicket  FeedbackTicket?
+
+  @@index([status, createdAt])
+  @@index([isFeedback, cycleId, status, likesCount, verifiedViews])
+  @@index([authorId, createdAt])
+}
+
+model Tag {
+  id    String    @id @default(cuid())
+  name  String    @unique
+  posts PostTag[]
+}
+
+model PostTag {
+  postId String
+  tagId  String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+}
+
+model PostLike {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+}
+
+model PostView {
+  id         String   @id @default(cuid())
+  postId     String
+  viewerKey  String
+  isVerified Boolean  @default(false)
+  viewedDate String
+  createdAt  DateTime @default(now())
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, viewerKey, viewedDate])
+  @@index([postId])
+}
+
+model Comment {
+  id            String    @id @default(cuid())
+  postId        String
+  authorId      String
+  parentId      String?
+  content       String
+  status        String    @default("PUBLISHED")
+  deletedReason String?
+  deletedLogId  Int?
+  createdAt     DateTime  @default(now())
+
+  post          Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author        User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent        Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       Comment[] @relation("CommentReplies")
+
+  @@index([postId, parentId, createdAt])
+}
+
+model FeedbackCycle {
+  id              String           @id @default(cuid())
+  weekLabel       String           @unique
+  startsAt        DateTime
+  endsAt          DateTime
+  settledAt       DateTime?
+  topN            Int              @default(10)
+  responseSlaDays Int              @default(7)
+  status          String           @default("ACTIVE")
+  createdAt       DateTime         @default(now())
+
+  posts           Post[]
+  tickets         FeedbackTicket[]
+}
+
+model FeedbackTicket {
+  id               String             @id @default(cuid())
+  cycleId          String
+  postId           String             @unique
+  rank             Int
+  snapshotScore    Float
+  status           String             @default("PENDING")
+  deadlineAt       DateTime
+  firstRespondedAt DateTime?
+  wasOverdue       Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  cycle            FeedbackCycle      @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  post             Post               @relation(fields: [postId], references: [id], onDelete: Cascade)
+  responses        OfficialResponse[]
+  satisfaction     SatisfactionVote[]
+  polls            Poll[]
+
+  @@index([status, deadlineAt])
+  @@index([cycleId, rank])
+}
+
+model OfficialResponse {
+  id        String         @id @default(cuid())
+  ticketId  String
+  authorId  String
+  status    String
+  content   String
+  createdAt DateTime       @default(now())
+
+  ticket    FeedbackTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model SatisfactionVote {
+  ticketId  String
+  userId    String
+  choice    String
+  updatedAt DateTime       @updatedAt
+
+  ticket    FeedbackTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([ticketId, userId])
+  @@index([ticketId, choice])
+}
+
+model Poll {
+  id            String          @id @default(cuid())
+  creatorId     String
+  title         String
+  description   String
+  allowMultiple Boolean         @default(false)
+  quorumPercent Int             @default(20)
+  isBinding     Boolean         @default(true)
+  ticketId      String?
+  endsAt        DateTime
+  createdAt     DateTime        @default(now())
+
+  creator       User            @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  ticket        FeedbackTicket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  options       PollOption[]
+  votes         PollVote[]
+}
+
+model PollOption {
+  id        String     @id @default(cuid())
+  pollId    String
+  label     String
+  sortOrder Int        @default(0)
+
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes     PollVote[]
+}
+
+model PollVote {
+  id        String     @id @default(cuid())
+  pollId    String
+  optionId  String
+  userId    String
+  createdAt DateTime   @default(now())
+
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, optionId, userId])
+  @@index([pollId, userId])
+}
+
+model CampusEvent {
+  id        String   @id @default(cuid())
+  authorId  String
+  title     String
+  summary   String
+  content   String
+  category  String   @default("ANNOUNCEMENT")
+  eventDate DateTime
+  location  String   @default("")
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([pinned, eventDate])
+  @@index([category, eventDate])
+}
+
+model WechatExchangeRequest {
+  id          String    @id @default(cuid())
+  requesterId String
+  targetId    String
+  postId      String?
+  message     String
+  status      String    @default("PENDING")
+  createdAt   DateTime  @default(now())
+  respondedAt DateTime?
+
+  requester   User      @relation("WechatRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target      User      @relation("WechatTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, createdAt])
+  @@index([targetId, createdAt])
+}
+
+model TransparencyLog {
+  seq          Int      @id @default(autoincrement())
+  actorId      String
+  actorHandle  String
+  action       String
+  targetType   String
+  targetId     String
+  reason       String
+  metadataJson String   @default("{}")
+  prevHash     String
+  entryHash    String
+  createdAt    DateTime @default(now())
+
+  actor        User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  link      String   @default("/")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}

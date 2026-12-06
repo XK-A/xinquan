@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campus_agora_pg_secret}
+      POSTGRES_DB: campus_agora
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agora -d campus_agora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://agora:${POSTGRES_PASSWORD:-campus_agora_pg_secret}@db:5432/campus_agora?schema=public&connection_limit=25&pool_timeout=20
+      REDIS_URL: redis://redis:6379
+      SESSION_SECRET: ${SESSION_SECRET:-change-this-session-secret-in-production}
+      IDENTITY_VAULT_KEY: ${IDENTITY_VAULT_KEY:-change-this-vault-key-in-production}
+      IDENTITY_HASH_SALT: ${IDENTITY_HASH_SALT:-change-this-hash-salt-in-production}
+      WECHAT_VAULT_KEY: ${WECHAT_VAULT_KEY:-change-this-wechat-key-in-production}
+      NEXT_PUBLIC_SITE_NAME: ${NEXT_PUBLIC_SITE_NAME:-信权}
+    volumes:
+      - uploads_data:/app/public/uploads
+
+volumes:
+  pg_data:
+  redis_data:
+  uploads_data:

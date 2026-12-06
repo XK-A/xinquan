@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Promo video scratch project (separate from web app)
+/promo-video/
+
+# Next.js
+/.next/
+/out/
+
+# Build & Logs
+/build
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Local Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Local SQLite database & uploaded files
+/prisma/*.db
+/prisma/*.db-journal
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.tsbuildinfo
+next-env.d.ts

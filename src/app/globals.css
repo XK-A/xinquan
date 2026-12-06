@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+:root {
+  /* 多层次木色调色板：白桦纸底 / 浅橡卡片 / 蜂蜜木辅底 / 胡桃木侧栏 / 焦糖木强调 */
+  --wood-canvas: #f2eadf;
+  --wood-surface: #fcf9f3;
+  --wood-surface-soft: #f5ede0;
+  --wood-border: #dfd1bc;
+  --wood-border-strong: #c8b396;
+  --wood-walnut: #2d1f16;
+  --wood-walnut-mid: #3e2b1f;
+  --wood-oak-dark: #4f3422;
+  --wood-cedar: #9a5b2c;
+  --wood-ink: #2b1d14;
+  --wood-muted: #6e5746;
+}
+
+html {
+  background-color: var(--wood-canvas);
+}
+
+body {
+  color: var(--wood-ink);
+  background-color: var(--wood-canvas);
+  /* 细腻浅桦木纹背景：低对比度有机年轮线条，既显质感又不干扰阅读 */
+  background-image:
+    repeating-linear-gradient(
+      92deg,
+      rgba(139, 98, 60, 0.028) 0px,
+      rgba(139, 98, 60, 0.028) 2px,
+      transparent 2px,
+      transparent 11px,
+      rgba(166, 121, 76, 0.022) 11px,
+      rgba(166, 121, 76, 0.022) 14px,
+      transparent 14px,
+      transparent 29px
+    ),
+    linear-gradient(180deg, #f5eee4 0%, #efe5d6 100%);
+  background-attachment: fixed;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Inter", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 深胡桃木竖向纹理（用于左侧固定导航栏） */
+.wood-sidebar-grain {
+  background-color: #2d1f16;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 232, 204, 0.032) 0px,
+      rgba(255, 232, 204, 0.032) 1px,
+      transparent 1px,
+      transparent 9px,
+      rgba(14, 8, 4, 0.16) 9px,
+      rgba(14, 8, 4, 0.16) 11px,
+      transparent 11px,
+      transparent 23px
+    ),
+    linear-gradient(180deg, #332319 0%, #261911 100%);
+}
+
+/* 温润浅橡木卡片表面（带极细微木质肌理） */
+.wood-card {
+  background-color: #fcf9f3;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 253, 248, 0.92) 0%,
+    rgba(248, 242, 231, 0.72) 100%
+  );
+  border-color: #dfd1bc;
+  box-shadow: 0 1px 2px rgba(68, 43, 23, 0.05);
+}
+
+/* 蜂蜜木次级面板（用于引用、回应、内嵌区块） */
+.wood-inset {
+  background-color: #f4ebdc;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(139, 94, 52, 0.025) 0px,
+    rgba(139, 94, 52, 0.025) 1px,
+    transparent 1px,
+    transparent 16px
+  );
+  border-color: #e2d4be;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
